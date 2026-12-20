@@ -966,6 +966,16 @@
         "typescript": "6.0.3",
       },
     },
+    "packages/tools/viralTopic": {
+      "name": "@toonflow/tool-viral-topic",
+      "version": "1.0.0",
+      "dependencies": {
+        "zod": "^4.6.2",
+      },
+      "devDependencies": {
+        "@toonflow/tools-scaffold": "workspace:*",
+      },
+    },
     "packages/tools/webFetch": {
       "name": "@toonflow/tool-web-fetch",
       "version": "2.0.0",
@@ -1746,6 +1756,8 @@
     "@toonflow/tool-skill-operator": ["@toonflow/tool-skill-operator@workspace:packages/tools/skillOperator"],
 
     "@toonflow/tool-truman-map": ["@toonflow/tool-truman-map@workspace:packages/tools/trumanMap"],
+
+    "@toonflow/tool-viral-topic": ["@toonflow/tool-viral-topic@workspace:packages/tools/viralTopic"],
 
     "@toonflow/tool-web-fetch": ["@toonflow/tool-web-fetch@workspace:packages/tools/webFetch"],
 

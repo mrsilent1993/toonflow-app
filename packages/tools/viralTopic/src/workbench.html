@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<!-- Adapted from https://github.com/lonely-dance-lab/viral-topic-distill — MIT License, Copyright (c) 2026 lonely-dance-lab -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>爆款选题蒸馏 · 工作台</title>
+<meta name="claude:search" content="爆款拆解对标工作台：用 Agent 通过 Monid 免费拉取 YouTube、TikTok、Reddit 数据，加上按次付费的其他平台数据，可视化查看赛道爆款、单个频道蒸馏、评论区需求、付费平台对标和选题清单，最后一页是每次调用的账单。">
+<style>
+/*
+VOICE: 剪辑师的工作台，干净、数据先行，结论写成一句话
+IDEA: 像一张拆片单：左边是工序，右边是这一道工序的数据和结论
+PICTURE: 每个模块第一屏就是主图：散点、横条、卡片墙
+COLOUR and TYPE: 白底黑字，Monid 蓝 #1638ff 做唯一强调，免费用绿；Inter / 系统中文字体
+LAYOUT: 左侧工序栏 + 右侧内容，窄屏上下排列
+*/
+:root{color-scheme:light dark;--bg:light-dark(#f5f6f8,#0d0f13);--card:light-dark(#fff,#161a21);--ink:light-dark(#11141a,#e8ebf0);--mute:light-dark(#5d6573,#8d96a5);--line:light-dark(#e4e7ec,#262c36);--blue:#1638ff;--blue2:light-dark(#e9edff,#1b2350);--green:light-dark(#0a7d43,#3ccf86);--green2:light-dark(#e6f6ed,#11301f);--amber:light-dark(#a15c00,#f0a43a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;overflow-x:clip}
+a{color:inherit}
+.app{display:grid;grid-template-columns:232px 1fr;min-height:100vh}
+nav{border-right:1px solid var(--line);background:var(--card);padding:20px 14px;position:sticky;top:0;height:100vh;overflow:auto}
+.brand{font-weight:800;font-size:17px;letter-spacing:-.01em;margin:0 6px 4px}
+.brand b{color:var(--blue)}
+.sub{color:var(--mute);font-size:12.5px;margin:0 6px 18px}
+nav button{display:flex;align-items:center;gap:10px;width:100%;min-height:42px;border:0;background:none;color:var(--ink);font:inherit;font-size:14.5px;text-align:left;padding:8px 10px;border-radius:9px;cursor:pointer}
+nav button .n{font:600 12px/1 ui-monospace,Menlo,monospace;color:var(--mute);width:18px}
+nav button:hover{background:var(--bg)}
+nav button.on{background:var(--blue2);color:var(--blue);font-weight:650}
+nav button.on .n{color:var(--blue)}
+nav button:focus-visible,.chip:focus-visible,th button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.cost{margin:18px 6px 0;padding:12px;border-radius:10px;background:var(--green2);color:var(--green);font-size:13px}
+.cost b{display:block;font-size:24px;font-family:ui-monospace,Menlo,monospace;letter-spacing:-.02em}
+main{padding:28px clamp(16px,3vw,40px) 60px;max-width:1240px;width:100%}
+h1{font-size:clamp(24px,3vw,32px);line-height:1.15;margin:0 0 6px;letter-spacing:-.02em;text-wrap:balance}
+.lede{color:var(--mute);margin:0 0 22px;max-width:70ch}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:22px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.kpi .v{font:700 26px/1.1 ui-monospace,Menlo,monospace;letter-spacing:-.02em}
+.kpi .l{color:var(--mute);font-size:13px;margin-top:4px}
+.kpi.free .v{color:var(--green)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:18px}
+.card h2{font-size:17px;margin:0 0 4px}
+.card .note{color:var(--mute);font-size:13px;margin:0 0 14px}
+.find{border-left:3px solid var(--blue);padding:10px 14px;background:var(--blue2);border-radius:0 10px 10px 0;margin:0 0 16px;font-size:14.5px}
+.find b{color:var(--blue)}
+.fig{position:relative;height:360px}.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--card);font-size:12.5px;padding:8px 10px;border-radius:8px;max-width:320px;z-index:9;display:none}
+.rows{display:grid;gap:8px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:12px;align-items:center}
+.row .t{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .t small{color:var(--mute);margin-left:6px}
+.bar{height:8px;border-radius:99px;background:var(--bg);overflow:hidden;margin-top:4px}
+.bar i{display:block;height:100%;background:var(--blue);border-radius:99px}
+.row .v{font:600 13px ui-monospace,Menlo,monospace;text-align:right;white-space:nowrap}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.chip{min-height:36px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:13.5px;cursor:pointer}
+.chip.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
+.item{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--card);display:flex;flex-direction:column;gap:8px}
+.item .meta{display:flex;gap:10px;flex-wrap:wrap;color:var(--mute);font-size:12.5px;font-family:ui-monospace,Menlo,monospace}
+.item .meta b{color:var(--ink)}
+.item .q{font-size:13px;color:var(--mute);border-left:2px solid var(--line);padding-left:10px;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.item .h{font-weight:650;font-size:14.5px;line-height:1.4}
+.tag{display:inline-block;font-size:11.5px;padding:2px 8px;border-radius:99px;background:var(--blue2);color:var(--blue);font-weight:600}
+.tag.g{background:var(--green2);color:var(--green)}.tag.a{background:light-dark(#fff3e0,#3a2a10);color:var(--amber)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:12.5px;color:var(--mute);font-weight:600;white-space:nowrap}
+th button{background:none;border:0;color:inherit;font:inherit;cursor:pointer;padding:0}
+td.n{text-align:right;font-family:ui-monospace,Menlo,monospace;white-space:nowrap}
+.topics{counter-reset:t;display:grid;gap:10px}
+.topic{display:grid;grid-template-columns:44px 1fr;gap:12px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.topic::before{counter-increment:t;content:counter(t);font:800 26px/1 ui-monospace,Menlo,monospace;color:var(--blue)}
+.topic h3{margin:0 0 4px;font-size:15.5px}
+.topic p{margin:0;color:var(--mute);font-size:13.5px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:18px}
+.hidden{display:none}
+@media(max-width:860px){.app{grid-template-columns:1fr}nav{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:4px;padding:12px}nav button{width:auto}.brand,.sub{width:100%}.cost{width:100%;margin:8px 0 0}}
+@media(max-width:520px){.row{grid-template-columns:1fr 90px}.fig{height:300px}}
+@media(prefers-reduced-motion:no-preference){.bar i{transition:width .5s ease}}
+</style>
+</head>
+<body>
+<div class="app">
+<nav aria-label="模块">
+  <div class="brand">爆款拆解<b>工作台</b></div>
+  <p class="sub">数据由 Agent 通过 Monid 实时拉取</p>
+  <div id="nav"></div>
+  <div class="cost">本次全部调用花费<b id="costv">$0.00</b><span id="costs"></span></div>
+</nav>
+<main id="main"></main>
+</div>
+<div class="tip" id="tip"></div>
+<script src="data.js"></script>
+<script>
+{
+const D=window.DATA||{};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>n==null?'–':n>=1e8?(n/1e8).toFixed(1)+' 亿':n>=1e4?(n/1e4).toFixed(n>=1e5?0:1)+' 万':String(n);
+const mmss=s=>s==null?'–':Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+const med=a=>{const b=[...a].sort((x,y)=>x-y),m=b.length>>1;return b.length?(b.length%2?b[m]:(b[m-1]+b[m])/2):0};
+const I=D.insights||{};const C=I.channel||{};
+const V=D.channel?.videos||[];const SHORT=C.splitSeconds||400;const LB=C.splitLabels||['短视频','长视频'];
+const shortV=V.filter(v=>v.dur<SHORT),longV=V.filter(v=>v.dur>=SHORT);
+const runs=D.runs||[];const paid=runs.filter(r=>r.c>0),failed=runs.filter(r=>r.s>=400);
+const total=runs.reduce((a,r)=>a+(r.c||0),0);
+$('#costv').textContent='$'+total.toFixed(4);
+$('#costs').textContent=`${runs.length} 次调用 · 扣费 ${paid.length} 次`;
+const xUsers=[...new Set((D.x||[]).map(t=>t.u))];
+const P=I.paid||{};
+
+const MODS=[['overview','总览'],['track','赛道爆款'],['channel','频道蒸馏'],['voice','评论区和 Reddit'],['x','付费平台对标'],['topics','选题清单'],['bill','调用账单']];
+$('#nav').innerHTML=MODS.map(([k,n],i)=>`<button data-k="${k}"><span class="n">0${i+1}</span>${n}</button>`).join('');
+
+const row=(t,v,max,sub,url)=>`<div class="row"><div><div class="t">${url?`<a href="${esc(url)}" target="_blank" rel="noopener">${esc(t)}</a>`:esc(t)}${sub?`<small>${esc(sub)}</small>`:''}</div><div class="bar"><i style="width:${Math.max(2,v/max*100)}%"></i></div></div><div class="v">${fmt(v)}</div></div>`;
+const finds=a=>(a||[]).map(f=>`<div class="find"><b>${esc(f.h)}</b>${esc(f.p||'')}</div>`).join('');
+const empty=t=>`<div class="card"><p class="note">${esc(t)}</p></div>`;
+const queries=a=>[...new Set(a.map(v=>v.q).filter(Boolean))].map(q=>`「${q}」`).join('');
+
+const R={
+overview(){
+  return `<h1>${esc(I.headline||'爆款拆解：'+(I.track||''))}</h1>
+  <p class="lede">Agent 通过 Monid 免费读 YouTube、TikTok、Reddit，其他平台按次付费。下面每个数字都来自真实调用，点左侧模块看细节。</p>
+  <div class="kpis">
+   <div class="kpi"><div class="v">${V.length}</div><div class="l">条频道视频（蒸馏 ${esc(D.channel?.name||'–')}）</div></div>
+   <div class="kpi"><div class="v">${(D.yt||[]).length+(D.tt||[]).length}</div><div class="l">条赛道视频（YouTube + TikTok）</div></div>
+   <div class="kpi"><div class="v">${(D.rd||[]).length}</div><div class="l">个 Reddit 热帖</div></div>
+   <div class="kpi"><div class="v">${(D.x||[]).length+(D.xhs||[]).length}</div><div class="l">条付费平台内容（X ${xUsers.length} 个账号 + 小红书 ${(D.xhs||[]).length} 篇）</div></div>
+   <div class="kpi free"><div class="v">$${total.toFixed(4)}</div><div class="l">全部花费，其中 ${paid.length} 次付费</div></div>
+  </div>
+  ${(I.findings||[]).length?`<div class="card"><h2>这次拆出来的结论</h2><p class="note">每条结论都能在对应模块里找到原始数据</p>${finds(I.findings)}</div>`:''}`;
+},
+track(){
+  const yt=[...(D.yt||[])].sort((a,b)=>b.views-a.views),tt=[...(D.tt||[])].sort((a,b)=>b.views-a.views);
+  const ym=yt[0]?.views||1,tm=tt[0]?.views||1;const N=I.trackNotes||{};
+  if(!yt.length&&!tt.length)return `<h1>赛道爆款</h1>`+empty('还没有赛道数据：把 YouTube / TikTok 搜索结果存成 data/yt-search-*.json、data/tt-search-*.json');
+  return `<h1>赛道爆款：${esc(I.track||'')}</h1><p class="lede">横向看整个赛道：YouTube 用免费搜索，TikTok 用免费搜索加字幕，拆前几句台词就是钩子。</p>
+  <div class="two">
+   <div class="card"><h2>YouTube 播放最高</h2><p class="note">搜${esc(queries(yt))}共 ${yt.length} 条</p>
+    ${N.yt?`<div class="find">${esc(N.yt)}</div>`:''}
+    <div class="rows">${yt.slice(0,12).map(v=>row(v.title,v.views,ym,v.ch,v.url)).join('')}</div></div>
+   <div class="card"><h2>TikTok 播放最高</h2><p class="note">搜${esc(queries(tt))}共 ${tt.length} 条</p>
+    ${N.tt?`<div class="find">${esc(N.tt)}</div>`:''}
+    <div class="rows">${tt.slice(0,12).map(v=>row(v.text||'(无文案)',v.views,tm,'@'+(v.author||''),v.url)).join('')}</div></div>
+  </div>
+  ${tt.some(v=>v.open)?`<div class="card"><h2>开头前几句（字幕原文）</h2><p class="note">免费字幕接口拉回的原话</p>
+   <div class="grid">${tt.filter(v=>v.open).map(v=>`<div class="item"><div class="meta"><b>${fmt(v.views)}</b><span>${mmss(v.dur)}</span><span>@${esc(v.author)}</span></div><div class="q">${esc(v.open)}</div></div>`).join('')}</div></div>`:''}`;
+},
+channel(){
+  if(!V.length)return `<h1>频道蒸馏</h1>`+empty('还没有频道数据：把对标频道的视频列表存成 data/ch-videos-*.json');
+  const pr=(C.titlePatterns||[]).map(({match,label})=>{const vs=V.filter(v=>v.title.includes(match)).map(v=>v.views);return {p:match,n:label,c:vs.length,m:med(vs)}}).filter(x=>x.c);
+  const pm=Math.max(...pr.map(x=>x.m),1);
+  const kw=(C.keywords||[]).map(m=>{const vs=V.filter(v=>v.title.includes(m)).map(v=>v.views);return vs.length?{m,c:vs.length,v:med(vs)}:null}).filter(Boolean).sort((a,b)=>b.v-a.v);
+  const nOpen=V.filter(v=>v.open).length;
+  return `<h1>频道蒸馏：${esc(D.channel?.name)}</h1><p class="lede">${D.channel?.subs?fmt(D.channel.subs)+' 订阅。':''}拉了 ${V.length} 条视频的播放、时长、标题${nOpen?'和 '+nOpen+' 条字幕':''}，看一个账号是怎么持续做火的。</p>
+  <div class="kpis"><div class="kpi"><div class="v">${fmt(med(shortV.map(v=>v.views)))}</div><div class="l">${esc(LB[0])}播放中位数（${shortV.length} 条）</div></div><div class="kpi"><div class="v">${fmt(med(longV.map(v=>v.views)))}</div><div class="l">${esc(LB[1])}播放中位数（${longV.length} 条）</div></div></div>
+  <div class="card"><h2>时长和播放</h2><p class="note">横轴时长，纵轴播放（对数）。悬停看标题，点击打开视频</p>
+   ${C.note?`<div class="find">${esc(C.note)}</div>`:''}
+   <div class="fig" id="sc"><svg role="img" aria-label="时长与播放散点图"></svg></div>
+   <div class="legend"><span><i style="background:var(--blue)"></i>${esc(LB[0])}（${Math.round(SHORT/60)} 分钟内）</span><span><i style="background:var(--mute)"></i>${esc(LB[1])}</span></div></div>
+  ${pr.length||kw.length?`<div class="two">
+   ${pr.length?`<div class="card"><h2>标题套路</h2><p class="note">含该说法的视频播放中位数</p>
+    <div class="rows">${pr.sort((a,b)=>b.m-a.m).map(x=>row(`${x.p.trim()}（${x.n}）`,x.m,pm,x.c+' 条')).join('')}</div></div>`:''}
+   ${kw.length?`<div class="card"><h2>标题关键词</h2><p class="note">含该词的视频播放中位数</p>
+    <div class="rows">${kw.map((x,i,a)=>row(x.m,x.v,a[0].v,x.c+' 条')).join('')}</div></div>`:''}
+  </div>`:''}
+  ${nOpen?`<div class="card"><h2>播放最高的几条怎么开头</h2><p class="note">免费字幕接口拉回的前几句</p>
+   <div class="grid">${V.filter(v=>v.open).sort((a,b)=>b.views-a.views).map(v=>`<div class="item"><span class="tag ${v.dur<SHORT?'':'a'}">${esc(v.dur<SHORT?LB[0]:LB[1])}</span><div class="h">${esc(v.title)}</div><div class="meta"><b>${fmt(v.views)}</b><span>${mmss(v.dur)}</span><span>${esc(v.date)}</span></div><div class="q">${esc(v.open)}</div></div>`).join('')}</div>
+   ${C.openingNote?`<p class="note" style="margin-top:12px">${esc(C.openingNote)}</p>`:''}</div>`:''}`;
+},
+voice(){
+  const byId=Object.fromEntries(V.map(v=>[v.id,v]));const G=I.voice||{};const ids=Object.keys(D.comments||{});
+  return `<h1>评论区和 Reddit：观众在要什么</h1><p class="lede">拉了 ${ids.length} 条爆款的热评，再看相关社区的热帖。观众的问题，就是下一条的选题。</p>
+  ${(G.groups||[]).length?`<div class="card"><h2>热评归类</h2><p class="note">按点赞排序，挑出反复出现的几类</p>
+   <div class="grid">${G.groups.map(g=>`<div class="item"><span class="tag">${esc(g.tag)}</span><div class="q">${esc(g.quote)}</div></div>`).join('')}</div></div>`:''}
+  <div class="two">
+   ${ids.length?`<div class="card"><h2>热评原文</h2><p class="note">选一条视频</p>
+    <div class="chips" id="cv">${ids.map((id,i)=>`<button class="chip ${i?'':'on'}" data-id="${esc(id)}">${esc((byId[id]?.title||id).slice(0,26))}…</button>`).join('')}</div>
+    <div id="cl"></div></div>`:''}
+   ${(D.rd||[]).length?`<div class="card"><h2>Reddit 热帖</h2><p class="note">免费读 subreddit 热门帖</p>
+    <div class="rows">${[...D.rd].sort((a,b)=>b.likes-a.likes).slice(0,12).map((p,i,a)=>row(p.title,p.likes,a[0].likes||1,'r/'+p.sub+' · '+fmt(p.comments)+' 评论',p.url)).join('')}</div>
+    ${G.redditNote?`<p class="note" style="margin-top:10px">${esc(G.redditNote)}</p>`:''}</div>`:''}
+  </div>`;
+},
+x(){
+  return `<h1>付费平台对标</h1><p class="lede">${esc(P.note||'X、小红书等平台不在免费范围，走 Monid 的按次付费接口，实际花费见「调用账单」。')}</p>
+  ${xUsers.length?`<div class="card"><h2>X</h2><div class="chips" id="xu">${xUsers.map((u,i)=>`<button class="chip ${i?'':'on'}" data-u="${esc(u)}">@${esc(u)}</button>`).join('')}</div><div id="xl"></div></div>`:''}
+  ${(D.xhs||[]).length?`<div class="card"><h2>小红书</h2><p class="note">搜${esc(queries(D.xhs))}共 ${D.xhs.length} 篇笔记，按点赞排序</p>${P.xhs?`<div class="find">${esc(P.xhs)}</div>`:''}
+   <div class="scroll"><table><thead><tr><th>笔记</th><th>赞</th><th>收藏</th><th>评论</th><th>发布</th></tr></thead><tbody>${[...D.xhs].sort((a,b)=>b.likes-a.likes).slice(0,15).map(n=>`<tr><td><a href="${esc(n.url)}" target="_blank" rel="noopener">${esc(n.title)}</a> <small style="color:var(--mute)">${esc(n.author)}</small></td><td class="n">${fmt(n.likes)}</td><td class="n"${n.collects>n.likes?' style="color:var(--green);font-weight:700"':''}>${fmt(n.collects)}</td><td class="n"${n.comments>n.likes?' style="color:var(--amber);font-weight:700"':''}>${fmt(n.comments)}</td><td class="n">${esc(n.date)}</td></tr>`).join('')}</tbody></table></div>
+   <p class="note" style="margin-top:10px">绿色：收藏比点赞多；橙色：评论比点赞多。</p></div>`:''}
+  ${(P.skipped||[]).map(k=>`<div class="card"><h2>${esc(k.name)}</h2><p class="note">${esc(k.note)}</p></div>`).join('')}
+  ${!xUsers.length&&!(D.xhs||[]).length&&!(P.skipped||[]).length?empty('这次没有跑付费平台'):''}`;
+},
+topics(){
+  const T=I.topics||[];
+  return `<h1>下一步拍什么：${T.length} 个选题</h1><p class="lede">从上面几个模块的数据里推出来，每条都写了依据。</p><div class="topics">${T.map(t=>`<div class="topic"><div><h3>${esc(t.h)}</h3><p>${esc(t.p)}</p></div></div>`).join('')}</div>`;
+},
+bill(){
+  const by={};runs.forEach(r=>{const k=r.p;by[k]=by[k]||{n:0,c:0,f:0};by[k].n++;by[k].c+=r.c||0;if(r.s>=400)by[k].f++});
+  return `<h1>调用账单</h1><p class="lede">从 Monid 后台导出的真实运行记录。免费接口每次 $0；出错的调用不扣费。</p>
+  <div class="kpis"><div class="kpi free"><div class="v">$${total.toFixed(4)}</div><div class="l">合计</div></div><div class="kpi"><div class="v">${runs.length}</div><div class="l">次调用</div></div><div class="kpi"><div class="v">${runs.filter(r=>!r.c&&r.s<400).length}</div><div class="l">次免费成功</div></div><div class="kpi"><div class="v">${failed.length}</div><div class="l">次出错（未扣费）</div></div></div>
+  <div class="card"><h2>按服务商</h2><div class="scroll"><table><thead><tr><th>服务商</th><th>次数</th><th>出错</th><th>花费</th></tr></thead><tbody>${Object.entries(by).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="n">${v.n}</td><td class="n">${v.f}</td><td class="n">$${v.c.toFixed(5)}</td></tr>`).join('')}</tbody></table></div></div>
+  <div class="card"><h2>明细</h2><div class="scroll"><table><thead><tr><th>时间（UTC）</th><th>服务商</th><th>接口</th><th>状态</th><th>花费</th></tr></thead><tbody>${runs.map(r=>`<tr><td class="n" style="text-align:left">${esc(r.t)}</td><td>${esc(r.p)}</td><td><code>${esc(r.e)}</code></td><td>${r.s>=400?`<span class="tag a">${r.s}</span>`:`<span class="tag g">${r.s}</span>`}</td><td class="n">$${(r.c||0).toFixed(5)}</td></tr>`).join('')}</tbody></table></div></div>`;
+}};
+
+const tip=$('#tip');
+function scatter(){
+  const box=$('#sc');if(!box)return;const s=box.querySelector('svg');
+  const draw=()=>{const W=box.clientWidth,H=box.clientHeight,P={l:52,r:16,t:12,b:36};
+    const xs=V.map(v=>v.dur),ys=V.map(v=>Math.log10(v.views));
+    const x0=0,x1=Math.max(...xs)*1.05,y0=Math.floor(Math.min(...ys)*2)/2,y1=Math.ceil(Math.max(...ys)*2)/2;
+    const X=v=>P.l+(v-x0)/(x1-x0)*(W-P.l-P.r),Y=v=>H-P.b-(v-y0)/(y1-y0)*(H-P.t-P.b);
+    let g='';for(let y=Math.ceil(y0*2)/2;y<=y1;y+=.5){const yy=Y(y);g+=`<line x1="${P.l}" x2="${W-P.r}" y1="${yy}" y2="${yy}" stroke="var(--line)"/><text x="${P.l-8}" y="${yy+4}" text-anchor="end" font-size="11" fill="var(--mute)">${fmt(Math.round(10**y))}</text>`}
+    const step=W<520?600:300;for(let x=0;x<=x1;x+=step){g+=`<text x="${X(x)}" y="${H-12}" text-anchor="middle" font-size="11" fill="var(--mute)">${x/60} 分钟</text>`}
+    g+=`<line x1="${X(SHORT)}" x2="${X(SHORT)}" y1="${P.t}" y2="${H-P.b}" stroke="var(--blue)" stroke-dasharray="4 4" opacity=".5"/>`;
+    g+=V.map((v,i)=>`<circle data-i="${i}" cx="${X(v.dur)}" cy="${Y(Math.log10(v.views))}" r="${v.dur<SHORT?7:5}" fill="${v.dur<SHORT?'var(--blue)':'var(--mute)'}" fill-opacity="${v.dur<SHORT?.9:.45}" style="cursor:pointer"/>`).join('');
+    s.innerHTML=g};
+  const ro=new ResizeObserver(draw);ro.observe(box);
+  s.addEventListener('mousemove',e=>{const c=e.target.closest('circle');if(!c){tip.style.display='none';return}const v=V[+c.dataset.i];tip.textContent=`${v.title} · ${fmt(v.views)} 播放 · ${mmss(v.dur)}`;tip.style.display='block';tip.style.left=Math.min(e.clientX+12,innerWidth-330)+'px';tip.style.top=e.clientY+12+'px'});
+  s.addEventListener('mouseleave',()=>tip.style.display='none');
+  s.addEventListener('click',e=>{const c=e.target.closest('circle');if(c)window.open(V[+c.dataset.i].url,'_blank','noopener')});
+}
+function bindVoice(){const cv=$('#cv');if(!cv)return;const show=id=>{$('#cl').innerHTML=`<div class="rows">${(D.comments[id]||[]).map(c=>`<div class="item"><div class="meta"><b>♥ ${fmt(c.l)}</b></div><div class="q" style="-webkit-line-clamp:6">${esc(c.t)}</div></div>`).join('')}</div>`;cv.querySelectorAll('.chip').forEach(b=>b.classList.toggle('on',b.dataset.id===id))};cv.addEventListener('click',e=>{const b=e.target.closest('.chip');if(b)show(b.dataset.id)});const f=cv.querySelector('.chip');if(f)show(f.dataset.id)}
+function bindX(){const xu=$('#xu');if(!xu)return;const show=u=>{const L=(D.x||[]).filter(t=>t.u===u).sort((a,b)=>b.views-a.views);const m=L[0]?.views||1;$('#xl').innerHTML=`<p class="note">近 ${L.length} 条原创推文，按浏览量排序</p><div class="rows">${L.slice(0,10).map(t=>row(t.text.replace(/\n+/g,' / '),t.views,m,t.date+' · ♥ '+fmt(t.likes),t.url)).join('')}</div>`;xu.querySelectorAll('.chip').forEach(b=>b.classList.toggle('on',b.dataset.u===u))};xu.addEventListener('click',e=>{const b=e.target.closest('.chip');if(b)show(b.dataset.u)});const f=xu.querySelector('.chip');if(f)show(f.dataset.u)}
+
+function go(k){if(!R[k])k='overview';$('#main').innerHTML=R[k]();document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.k===k));if(k==='channel')scatter();if(k==='voice')bindVoice();if(k==='x')bindX();window.scrollTo(0,0)}
+$('#nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b){location.hash=b.dataset.k}});
+addEventListener('hashchange',()=>go(location.hash.slice(1)));
+go(location.hash.slice(1));
+}
+</script>
+</body>
+</html>
